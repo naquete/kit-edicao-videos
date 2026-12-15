@@ -1,0 +1,45 @@
+{
+  "name": "anchor-vertical",
+  "voice": "anchor em vertical 1080x1920 para Reels ORGANICO: legenda bold branca com sombra dura, destaque amarelo, acima da faixa de ~400 px que o Instagram cobre embaixo.",
+  "when": "Reels e TikTok organicos, pessoa falando para a camera.",
+  "register": "calm",
+  "fonts": {
+    "body": "Sora",
+    "hero": "Sora",
+    "tag": "Sora"
+  },
+  "palette": {
+    "body": "#FFFFFF",
+    "accent": "#FFD23F",
+    "em": "#FFD23F"
+  },
+  "body": {
+    "paradigm": "rail",
+    "layer": "fg",
+    "fontPx": 72,
+    "bottomPx": 500,
+    "letterSpacing": "0.005em",
+    "entrance": "fade",
+    "exit": "fade",
+    "minorScale": 1.25,
+    "yield": {
+      "dim": 0.55,
+      "pre": 0.2,
+      "post": 0.9
+    },
+    "weight": 700,
+    "glow": "0 3px 0 rgba(10,10,12,.9), 0 -1px 0 rgba(10,10,12,.6), 0 8px 26px rgba(0,0,0,.8)"
+  },
+  "hero": {
+    "setpiece": "settle",
+    "layer": "bg",
+    "fontPx": 200,
+    "params": {}
+  },
+  "plate": {
+    "dim": 0.16,
+    "pushIn": 0.012,
+    "grain": 5
+  },
+  "linkages": []
+}

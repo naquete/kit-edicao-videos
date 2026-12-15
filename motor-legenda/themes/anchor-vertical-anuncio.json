@@ -1,0 +1,45 @@
+{
+  "name": "anchor-vertical-anuncio",
+  "voice": "igual ao anchor-vertical, mas para ANUNCIO: todo texto fica entre 270 e 1250 px de altura, que e o que a interface de anuncio nao cobre.",
+  "when": "criativos de trafego pago (Reels/Stories como anuncio).",
+  "register": "calm",
+  "fonts": {
+    "body": "Sora",
+    "hero": "Sora",
+    "tag": "Sora"
+  },
+  "palette": {
+    "body": "#FFFFFF",
+    "accent": "#FFD23F",
+    "em": "#FFD23F"
+  },
+  "body": {
+    "paradigm": "rail",
+    "layer": "fg",
+    "fontPx": 72,
+    "bottomPx": 760,
+    "letterSpacing": "0.005em",
+    "entrance": "fade",
+    "exit": "fade",
+    "minorScale": 1.25,
+    "yield": {
+      "dim": 0.55,
+      "pre": 0.2,
+      "post": 0.9
+    },
+    "weight": 700,
+    "glow": "0 3px 0 rgba(10,10,12,.9), 0 -1px 0 rgba(10,10,12,.6), 0 8px 26px rgba(0,0,0,.8)"
+  },
+  "hero": {
+    "setpiece": "settle",
+    "layer": "bg",
+    "fontPx": 200,
+    "params": {}
+  },
+  "plate": {
+    "dim": 0.16,
+    "pushIn": 0.012,
+    "grain": 5
+  },
+  "linkages": []
+}

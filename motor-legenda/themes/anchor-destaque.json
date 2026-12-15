@@ -1,0 +1,25 @@
+{
+  "name": "anchor-destaque",
+  "voice": "Reels organico em pe 1080x1920, no padrao das referencias de 10/10/2026: bloco curto em caixa alta, Sora extra bold com contorno e sombra; o bloco entra com pop, a palavra falada acende em amarelo e a palavra-chave ganha tarja vermelha da marca.",
+  "when": "Reels e TikTok organicos, pessoa falando para a camera, quando quiser legenda mais forte.",
+  "register": "calm",
+  "fonts": { "body": "Sora", "hero": "Sora", "tag": "Sora" },
+  "palette": { "body": "#FFFFFF", "accent": "#FFD23F", "em": "#FFFFFF", "tarja": "#e11d28" },
+  "body": {
+    "paradigm": "rail",
+    "layer": "fg",
+    "fontPx": 76,
+    "bottomPx": 520,
+    "letterSpacing": "0.01em",
+    "textTransform": "uppercase",
+    "entrance": "destaque",
+    "exit": "fade",
+    "minorScale": 1,
+    "weight": 700,
+    "stroke": 7,
+    "glow": "0 5px 0 rgba(10,10,12,.95), 0 10px 28px rgba(0,0,0,.75)"
+  },
+  "hero": { "setpiece": "settle", "layer": "bg", "fontPx": 200, "params": {} },
+  "plate": { "dim": 0.16, "pushIn": 0.012, "grain": 5 },
+  "linkages": []
+}

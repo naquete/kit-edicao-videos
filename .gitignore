@@ -1,0 +1,31 @@
+# Midia e quadros nunca entram no git: sao pesados
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.m4a
+*.png
+*.jpg
+*.jpeg
+*.info.json
+
+# Pastas de trabalho de cada projeto (bruto, corte, legenda, cards, entrega).
+# So os arquivos de decisao da raiz do projeto entram: cortes.txt, zoom.txt,
+# transcript.json, legenda.json, cards.json, projeto.json.
+projetos/*/*/
+
+node_modules/
+__pycache__/
+*.pyc
+_*.log
+
+# Credencial nunca entra
+.env
+.env.*
+
+# Logs de render e capturas do navegador nao entram
+*.log
+.playwright-mcp/

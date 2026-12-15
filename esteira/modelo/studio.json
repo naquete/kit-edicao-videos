@@ -1,0 +1,13 @@
+{
+ "extras": [
+  {
+   "id": "efeitos",
+   "tipo": "audio",
+   "arquivo": "som/audio/sfx.wav",
+   "inicio": 0,
+   "volume_db": -9,
+   "faixa": 4
+  }
+ ],
+ "velocidade": 1.1
+}
