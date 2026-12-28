@@ -13,12 +13,12 @@ Saida: "<nome> - transcricao.md" (para ler) e "<nome> - transcricao.json"
 (frases com inicio/fim, para o aplicar_cortes.py).
 """
 from __future__ import annotations
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, json, os, shutil, subprocess, sys
+
+from ouvir_com_tempo import Recusa, ouvir
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 COMPARTILHADO = os.path.join(os.path.dirname(AQUI), "_organizar_shared")
-FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
-API = "https://api.openai.com/v1/audio/transcriptions"
 LIMITE_MIN = 15.0
 
 
@@ -53,38 +53,6 @@ def duracao(v):
     return float(r.stdout.strip())
 
 
-def transcreve(v, k):
-    import urllib.request, uuid
-    mp3 = os.path.join(tempfile.gettempdir(), "mapa_%d.mp3" % os.getpid())
-    subprocess.run([FFMPEG, "-y", "-v", "error", "-i", v, "-vn",
-                    "-c:a", "libmp3lame", "-b:a", "96k", mp3], check=True)
-    try:
-        limite = uuid.uuid4().hex
-        B = bytearray()
-
-        def campo(nome, valor):
-            B.extend(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
-                      % (limite, nome, valor)).encode("utf-8"))
-
-        campo("model", "whisper-1")
-        campo("response_format", "verbose_json")
-        campo("timestamp_granularities[]", "segment")
-        campo("timestamp_granularities[]", "word")
-        campo("language", "pt")
-        B.extend(("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.mp3\"\r\n"
-                  "Content-Type: audio/mpeg\r\n\r\n" % limite).encode("utf-8"))
-        B.extend(open(mp3, "rb").read())
-        B.extend(("\r\n--%s--\r\n" % limite).encode("utf-8"))
-        req = urllib.request.Request(API, data=bytes(B), method="POST", headers={
-            "Authorization": "Bearer " + k,
-            "Content-Type": "multipart/form-data; boundary=" + limite})
-        with urllib.request.urlopen(req, timeout=900) as r:
-            return json.loads(r.read().decode("utf-8"))
-    finally:
-        try: os.remove(mp3)
-        except OSError: pass
-
-
 def mmss(s):
     return "%d:%05.2f" % (int(s // 60), s % 60)
 
@@ -105,10 +73,12 @@ def main():
         say("sem OPENAI_API_KEY", "ERRO"); sys.exit(1)
 
     say(f"transcrevendo {dur:.0f}s…")
-    d = transcreve(a.video, k)
-    seg = d.get("segments") or []
+    try:
+        seg = ouvir(a.video, k, separar=.7)["segments"]   # cada tomada sozinha: a repeticao aparece
+    except (Recusa, RuntimeError) as e:
+        say(str(e), "ERRO"); sys.exit(1)
     if not seg:
-        say("a API nao devolveu frases", "ERRO"); sys.exit(1)
+        say("nao ouvi nenhuma fala nesse video", "ERRO"); sys.exit(1)
 
     base = os.path.splitext(a.video)[0]
     dados = {"video": os.path.basename(a.video), "duracao": dur,

@@ -12,7 +12,8 @@ a palavra "a" de 39,7s a 46,0s, engolindo uma pausa REAL de 2,9s — e a
 regravacao das 00:37 ficou invisivel. O ffmpeg silencedetect e a verdade.
 Este script:
   1. acha as pausas com `silencedetect` (audio, nao texto);
-  2. pega o tempo palavra a palavra (whisper-1) e distribui nas tomadas;
+  2. pega o tempo palavra a palavra (ouvir_com_tempo.py, pela OpenAI, cada tomada
+     ouvida sozinha) e distribui nas tomadas;
   3. compara cada tomada com a seguinte: quando a primeira e um pedaco da
      segunda (ou quase igual a ela), a primeira e tomada falsa;
   4. imprime a proposta com tempo e texto. ⛔ NAO corta nada.
@@ -23,12 +24,13 @@ Uso:
 Depois:  python aplicar_cortes.py "video.mp4" --tempos 1.0-4.9 75.8-84.7
 """
 from __future__ import annotations
-import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile, unicodedata
+import argparse, difflib, json, os, re, shutil, subprocess, sys, unicodedata
+
+from ouvir_com_tempo import Recusa, ouvir
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 COMPARTILHADO = os.path.join(os.path.dirname(AQUI), "_organizar_shared")
 FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
-API = "https://api.openai.com/v1/audio/transcriptions"
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -51,36 +53,6 @@ def chave():
             if l.strip().startswith("OPENAI_API_KEY"):
                 return l.split("=", 1)[1].strip().strip('"').strip("'")
     return None
-
-
-def palavras(v, k):
-    import urllib.request, uuid
-    mp3 = os.path.join(tempfile.gettempdir(), "reg_%d.mp3" % os.getpid())
-    subprocess.run([FFMPEG, "-y", "-v", "error", "-i", v, "-vn",
-                    "-c:a", "libmp3lame", "-b:a", "96k", mp3], check=True)
-    try:
-        limite = uuid.uuid4().hex
-        B = bytearray()
-
-        def campo(n, val):
-            B.extend(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
-                      % (limite, n, val)).encode("utf-8"))
-        campo("model", "whisper-1")
-        campo("response_format", "verbose_json")
-        campo("timestamp_granularities[]", "word")
-        campo("language", "pt")
-        B.extend(("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.mp3\"\r\n"
-                  "Content-Type: audio/mpeg\r\n\r\n" % limite).encode("utf-8"))
-        B.extend(open(mp3, "rb").read())
-        B.extend(("\r\n--%s--\r\n" % limite).encode("utf-8"))
-        req = urllib.request.Request(API, data=bytes(B), method="POST", headers={
-            "Authorization": "Bearer " + k,
-            "Content-Type": "multipart/form-data; boundary=" + limite})
-        with urllib.request.urlopen(req, timeout=900) as r:
-            return json.loads(r.read().decode("utf-8")).get("words") or []
-    finally:
-        try: os.remove(mp3)
-        except OSError: pass
 
 
 def norm(s):
@@ -142,11 +114,14 @@ def main():
         ws = json.load(open(cache, encoding="utf-8"))
         say(f"reusando {os.path.basename(cache)} (sem gastar API)")
     else:
-        ws = palavras(a.video, k)
+        try:
+            ws = ouvir(a.video, k, separar=.7)["words"]
+        except (Recusa, RuntimeError) as e:
+            say(str(e), "ERRO"); sys.exit(1)
         if ws:
             json.dump(ws, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
     if not ws:
-        say("a API nao devolveu palavra com tempo", "ERRO"); sys.exit(1)
+        say("nao ouvi nenhuma fala nesse video", "ERRO"); sys.exit(1)
     sil = pausas_do_audio(a.video, a.pausa)
     tk = tomadas(ws, sil)
     say(f"{len(ws)} palavras, {len(sil)} pausas no audio, {len(tk)} tomadas (pausa >= {a.pausa}s)")

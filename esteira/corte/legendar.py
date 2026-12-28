@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Legenda automatica no ritmo da fala, gravada no video (estilo Reels).
 
-Usa a API de transcricao da OpenAI com timestamp POR PALAVRA (`whisper-1` -
-o gpt-4o-transcribe nao devolve palavra a palavra) e monta um .ass que o ffmpeg
+Transcreve pela OpenAI e tira do audio o tempo de cada palavra (ouvir_com_tempo.py,
+ao lado deste; o whisper-1 sai do ar em 26/02/2027) e monta um .ass que o ffmpeg
 grava no video. Chave: variavel de ambiente OPENAI_API_KEY (opcional; a esteira usa o Parakeet local).
 Regra: audio ate 15 min vai para a API; acima disso, TurboScribe.
 
@@ -14,12 +14,13 @@ Uso:
 Saida: "<nome> (legendado).mp4" + o .ass ao lado, para ajuste fino a mao.
 """
 from __future__ import annotations
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, os, re, shutil, subprocess, sys
+
+from ouvir_com_tempo import Recusa, ouvir
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 COMPARTILHADO = os.path.join(os.path.dirname(AQUI), "_organizar_shared")
 FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
-API = "https://api.openai.com/v1/audio/transcriptions"
 LIMITE_MIN = 15.0
 
 # o console do Windows e cp1252: sem isto, uma seta ou acento derruba o script
@@ -53,45 +54,23 @@ def duracao(v):
     return float(r.stdout.strip())
 
 
-def audio_de(v):
-    mp3 = os.path.join(tempfile.gettempdir(), "legenda_%d.mp3" % os.getpid())
-    subprocess.run([FFMPEG, "-y", "-v", "error", "-i", v, "-vn",
-                    "-c:a", "libmp3lame", "-b:a", "96k", mp3], check=True)
-    return mp3
+def ouvir_palavras(v, k):
+    """palavras com tempo, sem a pontuacao: na legenda ela so atrapalha"""
+    try:
+        r = ouvir(v, k)
+    except (Recusa, RuntimeError) as e:
+        say(str(e), "ERRO"); sys.exit(1)
+    return [dict(w, word=p) for w in r["words"] if (p := w["word"].strip(".,;:!?…\"'“”‘’()[]—–-"))]
 
 
-def palavras_da_api(mp3, k):
-    import urllib.request, uuid
-    limite = uuid.uuid4().hex
-    Bin = bytearray()
-
-    def campo(nome, valor):
-        Bin.extend(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
-                    % (limite, nome, valor)).encode("utf-8"))
-
-    campo("model", "whisper-1")
-    campo("response_format", "verbose_json")
-    campo("timestamp_granularities[]", "word")
-    campo("language", "pt")
-    Bin.extend(("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.mp3\"\r\n"
-                "Content-Type: audio/mpeg\r\n\r\n" % limite).encode("utf-8"))
-    Bin.extend(open(mp3, "rb").read())
-    Bin.extend(("\r\n--%s--\r\n" % limite).encode("utf-8"))
-
-    req = urllib.request.Request(API, data=bytes(Bin), method="POST", headers={
-        "Authorization": "Bearer " + k,
-        "Content-Type": "multipart/form-data; boundary=" + limite})
-    with urllib.request.urlopen(req, timeout=600) as r:
-        d = json.loads(r.read().decode("utf-8"))
-    return d.get("words") or []
-
-
-def blocos(palavras, por_bloco):
+def blocos(palavras, por_bloco, letras):
     """Junta as palavras em blocos curtos. Quebra tambem quando ha pausa > 0.6s,
-    senao a legenda atravessa o corte e fica dessincronizada."""
+    senao a legenda atravessa o corte e fica dessincronizada, e quando o bloco
+    passaria de `letras`, senao ele sai cortado dos lados da tela."""
     out, atual = [], []
     for w in palavras:
-        if atual and (len(atual) >= por_bloco or w["start"] - atual[-1]["end"] > 0.6):
+        if atual and (len(atual) >= por_bloco or w["start"] - atual[-1]["end"] > 0.6
+                      or len(" ".join(x["word"] for x in atual + [w])) > letras):
             out.append(atual); atual = []
         atual.append(w)
     if atual:
@@ -120,8 +99,10 @@ Style: HB,{fonte},{tamanho},&H00FFFFFF,&H00101010,&H00101010,1,1,{max(3, tamanho
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     linhas = []
-    for grupo in bl:
+    for grupo, seguinte in zip(bl, bl[1:] + [None]):
         ini, fim = grupo[0]["start"], grupo[-1]["end"] + 0.08
+        if seguinte:                    # duas na tela ao mesmo tempo: a segunda pula para cima
+            fim = min(fim, seguinte[0]["start"])
         texto = " ".join(w["word"].strip() for w in grupo).upper()
         texto = re.sub(r"\s+", " ", texto).replace("{", "(").replace("}", ")")
         linhas.append(f"Dialogue: 0,{t(ini)},{t(fim)},HB,,0,0,0,,{texto}")
@@ -160,17 +141,13 @@ def main():
     tam = a.tamanho or max(38, int(alt * 0.048))
     say(f"video {larg}x{alt}, {dur:.1f}s - fonte {a.fonte} {tam}")
 
-    mp3 = audio_de(a.video)
-    try:
-        palavras = palavras_da_api(mp3, k)
-    finally:
-        try: os.remove(mp3)
-        except OSError: pass
+    palavras = ouvir_palavras(a.video, k)
     if not palavras:
-        say("a API nao devolveu palavra com tempo", "ERRO"); sys.exit(1)
+        say("nao ouvi nenhuma fala nesse video", "ERRO"); sys.exit(1)
     say(f"{len(palavras)} palavras transcritas", "OK")
 
-    bl = blocos(palavras, a.palavras)
+    # Arial Black em caixa alta ocupa 0,52 do corpo por letra; 40 px de respiro de cada lado
+    bl = blocos(palavras, a.palavras, max(8, int((larg - 80) / (tam * 0.52))))
     base, ext = os.path.splitext(a.video)
     ass = base + ".ass"
     escreve_ass(bl, ass, a.fonte, tam, larg, alt)
